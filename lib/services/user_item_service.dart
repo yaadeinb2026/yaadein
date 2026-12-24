@@ -25,15 +25,32 @@ class UserItemService {
     final items = snapshot.docs
         .map((document) => UserItem.fromMap(id: document.id, data: document.data()))
         .toList();
-    items.sort((left, right) => left.item.toLowerCase().compareTo(right.item.toLowerCase()));
+    items.sort((left, right) => _primaryValue(left, category)
+        .toLowerCase()
+        .compareTo(_primaryValue(right, category).toLowerCase()));
     return items;
   }
+
+  String _primaryValue(UserItem item, UserItemCategory category) =>
+      category == UserItemCategory.health && item.symptomDetail.isNotEmpty
+          ? item.symptomDetail
+          : item.item;
 
   Future<UserItem> saveItem({
     required String uid,
     required UserItemCategory category,
     required String item,
     String? itemId,
+    String description = '',
+    String locationDetails = '',
+    DateTime? reminderAt,
+    String reminderFrequency = '',
+    String symptomDetail = '',
+    int? age,
+    String patient = '',
+    String medicine = '',
+    num? quantity,
+    String recommendedBy = '',
   }) async {
     final value = item.trim();
     if (value.isEmpty) throw ArgumentError('Item cannot be empty.');
@@ -45,12 +62,35 @@ class UserItemService {
       {
         'item': value,
         'category': category.id,
+        'description': description.trim(),
+        'locationDetails': locationDetails.trim(),
+        'reminderAt': reminderAt == null ? null : Timestamp.fromDate(reminderAt),
+        'reminderFrequency': reminderFrequency,
+        'symptomDetail': symptomDetail.trim(),
+        'age': age,
+        'patient': patient.trim(),
+        'medicine': medicine.trim(),
+        'quantity': quantity,
+        'recommendedBy': recommendedBy.trim(),
         'updatedAt': FieldValue.serverTimestamp(),
         if (itemId == null) 'createdAt': FieldValue.serverTimestamp(),
       },
       SetOptions(merge: true),
     );
-    return UserItem(id: reference.id, item: value);
+    return UserItem(
+      id: reference.id,
+      item: value,
+      description: description.trim(),
+      locationDetails: locationDetails.trim(),
+      reminderAt: reminderAt,
+      reminderFrequency: reminderFrequency,
+      symptomDetail: symptomDetail.trim(),
+      age: age,
+      patient: patient.trim(),
+      medicine: medicine.trim(),
+      quantity: quantity,
+      recommendedBy: recommendedBy.trim(),
+    );
   }
 }
 

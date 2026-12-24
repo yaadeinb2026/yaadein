@@ -45,7 +45,9 @@ void main() {
     await tester.tap(find.text('Add row'));
     await tester.pumpAndSettle();
     expect(find.text('Add Lost & Found item'), findsOneWidget);
-    await tester.enterText(find.byType(TextFormField), 'Blue umbrella');
+    await tester.enterText(_formField('Item'), 'Blue umbrella');
+    await tester.drag(find.byType(ListView), const Offset(0, -700));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(find.text('Blue umbrella'), findsOneWidget);
@@ -53,7 +55,9 @@ void main() {
     await tester.tap(find.text('Blue umbrella'));
     await tester.pumpAndSettle();
     expect(find.text('Edit Lost & Found item'), findsOneWidget);
-    await tester.enterText(find.byType(TextFormField), 'Red umbrella');
+    await tester.enterText(_formField('Item'), 'Red umbrella');
+    await tester.drag(find.byType(ListView), const Offset(0, -700));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(find.text('Red umbrella'), findsOneWidget);
@@ -65,6 +69,14 @@ void main() {
       find.text('No items yet. Add a row to get started.'),
       findsOneWidget,
     );
+    await tester.tap(find.text('Add row'));
+    await tester.pumpAndSettle();
+    expect(find.text('Add Health item'), findsOneWidget);
+    expect(find.text('Symptom Detail'), findsOneWidget);
+    expect(find.text('Age'), findsOneWidget);
+    expect(find.text('Recommended By'), findsOneWidget);
+    await tester.tap(find.byTooltip('Back to Health'));
+    await tester.pumpAndSettle();
     provider.dispose();
   });
 
@@ -123,6 +135,11 @@ void main() {
     provider.dispose();
   });
 }
+
+Finder _formField(String label) => find.ancestor(
+      of: find.text(label),
+      matching: find.byType(TextFormField),
+    );
 
 class SignedOutFakeOtpAuthService extends OtpAuthService {
   @override
@@ -186,11 +203,34 @@ class FakeUserItemService extends UserItemService {
     required UserItemCategory category,
     required String item,
     String? itemId,
+    String description = '',
+    String locationDetails = '',
+    DateTime? reminderAt,
+    String reminderFrequency = '',
+    String symptomDetail = '',
+    int? age,
+    String patient = '',
+    String medicine = '',
+    num? quantity,
+    String recommendedBy = '',
   }) async {
     lastCategory = category;
     final items = itemsByCategory.putIfAbsent(category, () => []);
     final id = itemId ?? 'item-${_nextId++}';
-    final saved = UserItem(id: id, item: item.trim());
+    final saved = UserItem(
+      id: id,
+      item: item.trim(),
+      description: description.trim(),
+      locationDetails: locationDetails.trim(),
+      reminderAt: reminderAt,
+      reminderFrequency: reminderFrequency,
+      symptomDetail: symptomDetail.trim(),
+      age: age,
+      patient: patient.trim(),
+      medicine: medicine.trim(),
+      quantity: quantity,
+      recommendedBy: recommendedBy.trim(),
+    );
     final index = items.indexWhere((candidate) => candidate.id == id);
     if (index == -1) {
       items.add(saved);

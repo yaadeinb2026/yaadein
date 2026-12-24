@@ -20,7 +20,9 @@ service cloud.firestore {
 
       function isValidItem() {
         return request.resource.data.keys().hasOnly([
-            'item', 'category', 'createdAt', 'updatedAt'
+            'item', 'category', 'description', 'locationDetails', 'reminderAt',
+            'reminderFrequency', 'symptomDetail', 'age', 'patient', 'medicine',
+            'quantity', 'recommendedBy', 'createdAt', 'updatedAt'
           ])
           && request.resource.data.keys().hasAll([
             'item', 'category', 'updatedAt'
@@ -28,7 +30,18 @@ service cloud.firestore {
           && request.resource.data.category in ['lostAndFound', 'health']
           && request.resource.data.item is string
           && request.resource.data.item.size() > 0
-          && request.resource.data.item.size() <= 500;
+          && request.resource.data.item.size() <= 500
+          && request.resource.data.description is string
+          && request.resource.data.locationDetails is string
+          && request.resource.data.reminderFrequency is string
+          && request.resource.data.symptomDetail is string
+          && request.resource.data.patient is string
+          && request.resource.data.medicine is string
+          && request.resource.data.recommendedBy is string
+          && (request.resource.data.age == null
+            || (request.resource.data.age is int && request.resource.data.age >= 0))
+          && (request.resource.data.quantity == null
+            || (request.resource.data.quantity is number && request.resource.data.quantity >= 0));
       }
 
       allow read: if isOwner();

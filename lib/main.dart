@@ -12,9 +12,7 @@ import 'screens/profile_setup_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   runApp(const YaadeinApp());
 }
 
@@ -62,6 +60,8 @@ class AuthWrapper extends StatelessWidget {
       builder: (context, authProvider, _) {
         switch (authProvider.status) {
           case AuthStatus.authenticated:
+          case AuthStatus.editingProfile:
+          case AuthStatus.updatingProfile:
             return const HomeScreen();
           case AuthStatus.loadingProfile:
             return const Scaffold(

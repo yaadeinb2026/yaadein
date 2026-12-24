@@ -76,6 +76,71 @@ void main() {
       expect(profileService.savedProfile?.pincode, '400001');
     });
 
+    test('editing saves profile fields without changing verified mobile', () async {
+      await authProvider.sendOtp('0000000000');
+      await authProvider.verifyOtp('654321');
+      final user = authProvider.user!;
+      await authProvider.saveProfile(
+        UserProfile(
+          uid: user.id,
+          mobileNumber: user.phoneNumber,
+          name: 'Before Edit',
+        ),
+      );
+
+      authProvider.beginProfileEdit();
+      expect(authProvider.status, AuthStatus.editingProfile);
+      final changedPhone = await authProvider.saveProfile(
+        UserProfile(
+          uid: user.id,
+          mobileNumber: '+919999999999',
+          name: 'After Edit',
+        ),
+      );
+      expect(changedPhone, isFalse);
+      expect(authProvider.status, AuthStatus.editingProfile);
+      expect(profileService.savedProfile?.mobileNumber, user.phoneNumber);
+
+      final saved = await authProvider.saveProfile(
+        UserProfile(
+          uid: user.id,
+          mobileNumber: user.phoneNumber,
+          name: 'After Edit',
+          flat: '22A',
+          society: 'New Society',
+        ),
+      );
+      expect(saved, isTrue);
+      expect(authProvider.status, AuthStatus.authenticated);
+      expect(authProvider.profile?.name, 'After Edit');
+      expect(authProvider.profile?.flat, '22A');
+      expect(authProvider.profile?.mobileNumber, user.phoneNumber);
+    });
+
+    test('profile photo can be explicitly removed', () async {
+      await authProvider.sendOtp('0000000000');
+      await authProvider.verifyOtp('654321');
+      final user = authProvider.user!;
+      await authProvider.saveProfile(
+        UserProfile(
+          uid: user.id,
+          mobileNumber: user.phoneNumber,
+          name: 'Photo User',
+          photoUrl: 'https://example.test/old-photo.jpg',
+        ),
+      );
+
+      authProvider.beginProfileEdit();
+      final saved = await authProvider.saveProfile(
+        authProvider.profile!,
+        removePhoto: true,
+      );
+
+      expect(saved, isTrue);
+      expect(profileService.lastRemovePhoto, isTrue);
+      expect(authProvider.profile?.photoUrl, isNull);
+    });
+
     test('existing profile is restored on a later auth event', () async {
       profileService.savedProfile = const UserProfile(
         uid: 'firebase-test-uid',
@@ -198,6 +263,7 @@ class FakeOtpAuthService extends OtpAuthService {
 class FakeUserProfileService extends UserProfileService {
   UserProfile? savedProfile;
   bool failLoad = false;
+  bool lastRemovePhoto = false;
 
   @override
   Future<UserProfile?> loadProfile({
@@ -209,8 +275,27 @@ class FakeUserProfileService extends UserProfileService {
   }
 
   @override
-  Future<UserProfile> saveProfile(UserProfile profile, {XFile? photo}) async {
-    savedProfile = profile;
-    return profile;
+  Future<UserProfile> saveProfile(
+    UserProfile profile, {
+    XFile? photo,
+    bool removePhoto = false,
+  }) async {
+    lastRemovePhoto = removePhoto;
+    savedProfile = removePhoto
+        ? UserProfile(
+            uid: profile.uid,
+            mobileNumber: profile.mobileNumber,
+            name: profile.name,
+            flat: profile.flat,
+            society: profile.society,
+            state: profile.state,
+            country: profile.country,
+            pincode: profile.pincode,
+            dateOfBirth: profile.dateOfBirth,
+            gender: profile.gender,
+            email: profile.email,
+          )
+        : profile;
+    return savedProfile!;
   }
 }

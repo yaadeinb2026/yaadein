@@ -30,8 +30,13 @@ class UserProfileService {
     );
   }
 
-  Future<UserProfile> saveProfile(UserProfile profile, {XFile? photo}) async {
+  Future<UserProfile> saveProfile(
+    UserProfile profile, {
+    XFile? photo,
+    bool removePhoto = false,
+  }) async {
     var profileToSave = profile;
+    Reference? newPhotoReference;
     if (photo != null) {
       final bytes = await photo.readAsBytes();
       if (bytes.lengthInBytes > 5 * 1024 * 1024) {
@@ -40,12 +45,13 @@ class UserProfileService {
       final extension = _imageExtension(photo.name, photo.mimeType);
       final contentType = _mimeType(extension);
       final reference = _storage.ref().child(
-        'profiles/${profile.uid}/avatar.$extension',
+        'profiles/${profile.uid}/avatar_${DateTime.now().microsecondsSinceEpoch}.$extension',
       );
       await reference.putData(
         bytes,
         SettableMetadata(contentType: contentType),
       );
+      newPhotoReference = reference;
       profileToSave = UserProfile(
         uid: profile.uid,
         mobileNumber: profile.mobileNumber,
@@ -60,12 +66,39 @@ class UserProfileService {
         photoUrl: await reference.getDownloadURL(),
         email: profile.email,
       );
+    } else if (removePhoto) {
+      profileToSave = UserProfile(
+        uid: profile.uid,
+        mobileNumber: profile.mobileNumber,
+        name: profile.name,
+        flat: profile.flat,
+        society: profile.society,
+        state: profile.state,
+        country: profile.country,
+        pincode: profile.pincode,
+        dateOfBirth: profile.dateOfBirth,
+        gender: profile.gender,
+        photoUrl: null,
+        email: profile.email,
+      );
     }
 
     await _firestore.collection('users').doc(profile.uid).set({
       ...profileToSave.toMap(),
       'updatedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
+
+    if (profile.photoUrl != null && (photo != null || removePhoto)) {
+      try {
+        final oldReference = _storage.refFromURL(profile.photoUrl!);
+        if (newPhotoReference == null ||
+            oldReference.fullPath != newPhotoReference.fullPath) {
+          await oldReference.delete();
+        }
+      } catch (_) {
+        // The profile is already saved; an orphaned old image is non-fatal.
+      }
+    }
     return profileToSave;
   }
 

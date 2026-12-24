@@ -9,7 +9,9 @@ import '../providers/auth_provider.dart';
 import '../widgets/custom_button.dart';
 
 class ProfileSetupScreen extends StatefulWidget {
-  const ProfileSetupScreen({super.key});
+  const ProfileSetupScreen({super.key, this.isEditing = false});
+
+  final bool isEditing;
 
   @override
   State<ProfileSetupScreen> createState() => _ProfileSetupScreenState();
@@ -30,6 +32,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   String? _gender;
   XFile? _photo;
   Uint8List? _photoBytes;
+  bool _removeExistingPhoto = false;
   bool _initialized = false;
 
   @override
@@ -77,6 +80,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
           setState(() {
             _photo = photo;
             _photoBytes = bytes;
+            _removeExistingPhoto = false;
           });
         }
       }
@@ -112,7 +116,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     final authProvider = context.read<AuthProvider>();
     final user = authProvider.user;
     if (user == null) return;
-    await authProvider.saveProfile(
+    final saved = await authProvider.saveProfile(
       UserProfile(
         uid: user.id,
         mobileNumber: user.phoneNumber,
@@ -128,7 +132,17 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
         email: _emailController.text,
       ),
       photo: _photo,
+      removePhoto: _removeExistingPhoto,
     );
+    if (saved && widget.isEditing && mounted) {
+      authProvider.cancelProfileEdit();
+      Navigator.of(context).pop();
+    }
+  }
+
+  void _cancelEditing() {
+    context.read<AuthProvider>().cancelProfileEdit();
+    Navigator.of(context).pop();
   }
 
   String get _formattedDate => _dateOfBirth == null
@@ -142,10 +156,23 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     final theme = Theme.of(context);
     final authProvider = context.watch<AuthProvider>();
     final user = authProvider.user;
-    final saving = authProvider.status == AuthStatus.savingProfile;
+    final saving = authProvider.status == AuthStatus.savingProfile ||
+        authProvider.status == AuthStatus.updatingProfile;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Complete your profile')),
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        leading: widget.isEditing
+            ? IconButton(
+                tooltip: 'Cancel editing',
+                onPressed: saving
+                    ? null
+                    : _cancelEditing,
+                icon: const Icon(Icons.arrow_back),
+              )
+            : null,
+        title: Text(widget.isEditing ? 'Edit profile' : 'Complete your profile'),
+      ),
       body: SafeArea(
         child: Form(
           key: _formKey,
@@ -153,7 +180,9 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
             padding: const EdgeInsets.all(20),
             children: [
               Text(
-                'Tell us a little about yourself',
+                widget.isEditing
+                    ? 'Update your profile information'
+                    : 'Tell us a little about yourself',
                 style: theme.textTheme.titleLarge?.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
@@ -173,20 +202,60 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                       radius: 42,
                       backgroundImage: _photoBytes != null
                           ? MemoryImage(_photoBytes!)
-                          : authProvider.profile?.photoUrl == null
+                          : _removeExistingPhoto ||
+                                authProvider.profile?.photoUrl == null
                           ? null
                           : NetworkImage(authProvider.profile!.photoUrl!),
                       child: _photoBytes == null &&
-                              authProvider.profile?.photoUrl == null
+                              (_removeExistingPhoto ||
+                                  authProvider.profile?.photoUrl == null)
                           ? const Icon(Icons.person, size: 42)
                           : null,
                     ),
-                    TextButton.icon(
-                      onPressed: saving ? null : _selectPhoto,
-                      icon: const Icon(Icons.photo_camera_outlined),
-                      label: Text(
-                        _photo == null ? 'Add profile photo' : 'Photo selected',
-                      ),
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: 8,
+                      children: [
+                        TextButton.icon(
+                          onPressed: saving ? null : _selectPhoto,
+                          icon: const Icon(Icons.photo_camera_outlined),
+                          label: Text(
+                            _photo == null ? 'Choose photo' : 'Replace photo',
+                          ),
+                        ),
+                        if (_photo != null)
+                          TextButton.icon(
+                            onPressed: saving
+                                ? null
+                                : () => setState(() {
+                                    _photo = null;
+                                    _photoBytes = null;
+                                  }),
+                            icon: const Icon(Icons.undo),
+                            label: const Text('Undo selection'),
+                          )
+                        else if (authProvider.profile?.photoUrl != null &&
+                            !_removeExistingPhoto)
+                          TextButton.icon(
+                            onPressed: saving
+                                ? null
+                                : () => setState(
+                                    () => _removeExistingPhoto = true,
+                                  ),
+                            icon: const Icon(Icons.delete_outline),
+                            label: const Text('Remove photo'),
+                          )
+                        else if (_removeExistingPhoto)
+                          TextButton.icon(
+                            onPressed: saving
+                                ? null
+                                : () => setState(
+                                    () => _removeExistingPhoto = false,
+                                  ),
+                            icon: const Icon(Icons.undo),
+                            label: const Text('Undo removal'),
+                          ),
+                      ],
                     ),
                     Text(
                       'Optional · JPEG, PNG or WebP · up to 5 MB',
@@ -308,7 +377,9 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
               ],
               const SizedBox(height: 20),
               CustomButton(
-                text: saving ? 'Saving Profile...' : 'Save Profile',
+                text: saving
+                    ? (widget.isEditing ? 'Saving Changes...' : 'Saving Profile...')
+                    : (widget.isEditing ? 'Save Changes' : 'Save Profile'),
                 icon: Icons.check_circle_outline,
                 isLoading: saving,
                 onPressed: saving ? null : _saveProfile,
@@ -329,7 +400,8 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   }) {
     return TextFormField(
       controller: controller,
-      enabled: context.read<AuthProvider>().status != AuthStatus.savingProfile,
+      enabled: context.read<AuthProvider>().status != AuthStatus.savingProfile &&
+          context.read<AuthProvider>().status != AuthStatus.updatingProfile,
       keyboardType: keyboardType,
       textCapitalization: textCapitalization,
       decoration: InputDecoration(

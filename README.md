@@ -14,6 +14,8 @@ If you use a different Firebase project, register the platform apps there and up
 
 After phone verification, first-time users must provide their name; the verified mobile number is saved as their account number. Flat, society, state, country, pincode, date of birth, gender, photo, and email are optional. Profile data is stored in the signed-in user's `users/{uid}` Firestore document; photos are uploaded to that user's Firebase Storage folder.
 
+After login, the main screen has **Lost & Found** and **Health** tabs. Each tab stores that user's rows in Firestore; use **Add row** or tap a row's edit affordance to open its in-tab form. The name/profile action at the top opens a profile-only view with edit and logout actions.
+
 Before running profile setup, enable Cloud Firestore and create its default database in the Firebase Console, enable Firebase Storage and create the project's default bucket, then deploy the included owner-only rules from this repository:
 
 ```powershell

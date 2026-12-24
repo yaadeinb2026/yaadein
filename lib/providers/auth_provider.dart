@@ -19,6 +19,8 @@ enum AuthStatus {
   loadingProfile,
   profileRequired,
   savingProfile,
+  editingProfile,
+  updatingProfile,
   profileLoadFailed,
   authenticated,
 }
@@ -110,44 +112,75 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> saveProfile(UserProfile profile, {XFile? photo}) async {
+  Future<bool> saveProfile(
+    UserProfile profile, {
+    XFile? photo,
+    bool removePhoto = false,
+  }) async {
+    final isEditing = _status == AuthStatus.editingProfile;
+    final failureStatus = isEditing
+        ? AuthStatus.editingProfile
+        : AuthStatus.profileRequired;
     final user = _user;
     if (user == null) {
       _errorMessage = 'Sign in before saving a profile.';
-      _status = AuthStatus.profileRequired;
+      _status = failureStatus;
       notifyListeners();
-      return;
+      return false;
     }
     if (profile.mobileNumber.trim().isEmpty) {
       _errorMessage = 'A verified mobile number is required.';
-      _status = AuthStatus.profileRequired;
+      _status = failureStatus;
       notifyListeners();
-      return;
+      return false;
     }
     if (profile.uid != user.id || profile.mobileNumber != user.phoneNumber) {
       _errorMessage = 'The profile must use the verified phone number.';
-      _status = AuthStatus.profileRequired;
+      _status = failureStatus;
       notifyListeners();
-      return;
+      return false;
     }
     if (profile.name.trim().isEmpty) {
       _errorMessage = 'Name is required.';
-      _status = AuthStatus.profileRequired;
+      _status = failureStatus;
       notifyListeners();
-      return;
+      return false;
     }
 
-    _status = AuthStatus.savingProfile;
+    _status = isEditing
+        ? AuthStatus.updatingProfile
+        : AuthStatus.savingProfile;
     _errorMessage = null;
     notifyListeners();
     try {
-      _profile = await _profileService.saveProfile(profile, photo: photo);
+      _profile = await _profileService.saveProfile(
+        profile,
+        photo: photo,
+        removePhoto: removePhoto,
+      );
       _resolvedProfileUid = user.id;
       _status = AuthStatus.authenticated;
       notifyListeners();
+      return true;
     } catch (error) {
       _errorMessage = _errorText(error);
-      _status = AuthStatus.profileRequired;
+      _status = failureStatus;
+      notifyListeners();
+      return false;
+    }
+  }
+
+  void beginProfileEdit() {
+    if (_status != AuthStatus.authenticated || _profile == null) return;
+    _errorMessage = null;
+    _status = AuthStatus.editingProfile;
+    notifyListeners();
+  }
+
+  void cancelProfileEdit() {
+    if (_status == AuthStatus.editingProfile) {
+      _status = AuthStatus.authenticated;
+      _errorMessage = null;
       notifyListeners();
     }
   }

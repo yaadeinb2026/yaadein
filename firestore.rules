@@ -18,9 +18,32 @@ service cloud.firestore {
           ]);
       }
 
+      function isValidItem() {
+        return request.resource.data.keys().hasOnly([
+            'item', 'category', 'createdAt', 'updatedAt'
+          ])
+          && request.resource.data.keys().hasAll([
+            'item', 'category', 'updatedAt'
+          ])
+          && request.resource.data.category in ['lostAndFound', 'health']
+          && request.resource.data.item is string
+          && request.resource.data.item.size() > 0
+          && request.resource.data.item.size() <= 500;
+      }
+
       allow read: if isOwner();
       allow create, update: if isOwner() && isValidProfile();
       allow delete: if false;
+
+      match /items/{itemId} {
+        allow read: if isOwner()
+          && resource.data.category in ['lostAndFound', 'health'];
+        allow create: if isOwner() && isValidItem();
+        allow update: if isOwner()
+          && isValidItem()
+          && request.resource.data.category == resource.data.category;
+        allow delete: if false;
+      }
     }
   }
 }
